@@ -203,6 +203,7 @@ const html = `<!doctype html>
   thead { display: table-header-group; }
   tr { break-inside: avoid; }
   .info td:first-child { width: 24%; font-weight: 700; }
+  .nw td:first-child { white-space: nowrap; }
   .tc { font-size: 8.5pt; line-height: 1.28; }
   .tc ol { padding-left: 11pt; margin: 0; }
   .tc td:nth-child(1) { width: 6.5%; } .tc td:nth-child(2) { width: 4.5%; } .tc td:nth-child(3) { width: 8%; }
@@ -273,11 +274,11 @@ ${table(["Item", "Details"], [
 
 <h3>1.3 Approach and techniques</h3>
 <ul>
-  <li><b>Manual black-box testing</b> through the browser, as an owner and as staff. Two checks that the screens cannot reach (selling an expired batch directly, a staff quantity change) are sent to the local API with curl.</li>
-  <li><b>Equivalence partitioning (EP):</b> each input is split into valid and invalid groups and one value is tested from each (section 3.1).</li>
-  <li><b>Boundary value analysis (BVA):</b> values on and next to each limit: price 0 / 0.01 and 99,999,999.99 / 100,000,000; quantity 0 / 1; expiry yesterday / today / tomorrow; 29 / 30 / 31 days to expiry; 19 / 20 / 21 units (section 3.2).</li>
+  <li><b>Manual black-box testing</b> through the browser, as an owner and as staff. Two checks that the screens cannot reach (selling an expired batch directly, a staff quantity change) are sent to the local API with curl. The chart data behind TC-DSH-07 was also read from the API.</li>
+  <li><b>Equivalence partitioning (EP):</b> each input is split into valid and invalid groups and at least one value is tested from each (section 3.1).</li>
+  <li><b>Boundary value analysis (BVA):</b> values on and next to each limit: price 0 / 0.01 and 99,999,999.99 / 100,000,000; quantity 0 / 1 and 2,147,483,647 / 2,147,483,648; expiry yesterday / today / tomorrow; 29 / 30 / 31 days to expiry; 19 / 20 / 21 units (section 3.2).</li>
   <li><b>Decision tables:</b> rules with more than one condition: required fields, delete rules, batch uniqueness, who can change a batch, the status badge, filter with search, and which sales are counted (section 3.3).</li>
-  <li>Every requirement has at least one test case, with valid and invalid inputs (section 5).</li>
+  <li>Every requirement has at least one test case. Valid and invalid inputs are used where the requirement takes input (section 5).</li>
   <li><b>Test data:</b> a fixed baseline loaded by <code>backend/scripts/seed-test-data.js</code>. Its dates are set relative to the day it is run, so the boundary batches are on the boundary on any day.</li>
   <li><b>Order of the run:</b> screens that only display the baseline first (stocks, search, dashboard, POS), then the cases that change data (sale, adjustment, add / edit / delete), then the staff account and the API checks. The baseline is reloaded after the run.</li>
 </ul>
@@ -287,7 +288,7 @@ ${table(["Item", "Details"], [
   <li>Google Chrome 158 for the manual run and screenshots.</li>
   <li>Local PharMaMa: Next.js frontend, NestJS backend, PostgreSQL database.</li>
   <li><code>seed-test-data.js</code> for the baseline data; <code>psql</code> to confirm stored values; <code>curl</code> for the API-level checks.</li>
-  <li>Git and GitHub for the fork, weekly commits and the <code>f1</code> tag.</li>
+  <li>Git and GitHub for the fork, the commits and the <code>f1</code> tag.</li>
   <li>This report (built from <code>docs/se2240/2A/f1/data.mjs</code>) for the test cases, traceability matrix and bug list.</li>
 </ul>
 <h3>1.5 Test environment</h3>
@@ -304,12 +305,12 @@ ${table(["Item", "Details"], [
   ])}
 
 <h3>1.6 Schedule</h3>
-${table(["Week", "Work"], [
+${table(["Week", "Planned work"], [
     row(["Week 2", "Subteam and modules confirmed. Fork the group repository. Run the app locally with a test database."]),
     row(["Week 3", "Study the modules. Write the requirements list and the test plan. Prepare the baseline test data."]),
     row(["Week 4", "Design test cases (EP, BVA, decision tables). Build the traceability matrix. Run the test cases by hand and log bugs."]),
     row(["Week 5", "Compile the report, tag the repository <code>f1</code>, submit by 11:59 PM the day before the defense. Defense."]),
-  ])}
+  ], "nw")}
 
 <h3>1.7 Member roles</h3>
 ${table(["Member", "Responsible for"], [
@@ -327,16 +328,16 @@ ${table(["Member", "Responsible for"], [
 
 <h3>1.9 Risks</h3>
 ${table(["Risk", "What we do about it"], [
-    row(["Expiry and “today” rules depend on the day and time of the run.", "The baseline uses dates relative to the run day. The run is done in one sitting and its date and time are recorded. Behaviour between midnight and 8 AM was not covered."]),
+    row(["Expiry and “today” rules depend on the day and time of the run.", "The baseline uses dates relative to the run day. Each run is done on the same day and its date and time are recorded. Behaviour between midnight and 8 AM, and a batch that expires on the run day itself, were not covered."]),
     row(["Test cases change the data that later cases rely on.", "Fixed order of the run: display checks first, changes after. The baseline can be reloaded at any time."]),
-    row(["Some behaviour has no written rule (duplicates, letter case of batch numbers).", "The expected result follows the SE 2240 minimum-tests sheet and is marked in the requirement’s source."]),
+    row(["Some behaviour has no written rule (duplicates, letter case of batch numbers).", "For duplicate products the expected result follows the SE 2240 minimum-tests sheet and is marked in the source of REQ-06. Treating batch numbers that differ only in letter case as the same number is our own reading of “unique per product”, and BUG-02 says so."]),
     row(["The local setup differs from the live site (database time zone, Node version).", "The environment is written down in 1.5. BUG-04 notes that it depends on the database time zone."]),
     row(["Overlap with Subteam 2B (roles, POS).", "Only role rules that belong to a batch rule are tested here."]),
     row(["Testing the live site or committing passwords by mistake.", "The frontend <code>.env</code> points to localhost, the seed script refuses a database that is not local, and both <code>.env</code> files are git-ignored."]),
   ])}
 
 <h2 class="pb">2. Requirements list</h2>
-<p>Taken from last year’s documentation in the repository (<code>README.md</code>, <code>backend/README.md</code>, <code>frontend/README.md</code>) and from the screens of the running app.</p>
+<p>Taken from last year’s documentation in the repository (<code>README.md</code>, <code>backend/README.md</code>, <code>frontend/README.md</code>) and from the screens of the running app. REQ-06 comes from the SE 2240 minimum-tests sheet.</p>
 ${reqTable}
 
 <h2 class="pb">3. Test design</h2>
@@ -348,7 +349,7 @@ ${bvaTable}
 ${dtHtml}
 
 <h2 class="pb">4. Baseline test data</h2>
-<p>Loaded with <code>node scripts/seed-test-data.js</code> from the <code>backend</code> folder. “D” is the day of the run (13 December 2026). The batches are created one minute apart, in the order of the batch table below from the newest (BIO-019) to the oldest (NEO-OK).</p>
+<p>Loaded with <code>node scripts/seed-test-data.js</code> from the <code>backend</code> folder. “D” is the day of the run (13 December 2026). For TC-SRC-11 the script was changed to give each batch its own creation time, one minute apart, from the newest (BIO-019) to the oldest (NEO-OK) in the order of the batch table below. Before that change every batch had the same creation time. The order of the list without sorting is the same in both. Screenshot E12 shows the nine baseline products on the Products page.</p>
 ${table(["Product", "Generic name", "Category", "Price"], [
     row(["Biogesic", "Paracetamol", "Analgesics", "₱5.50"]), row(["Amoxil", "Amoxicillin", "Antibiotics", "₱18.75"]),
     row(["Claritin", "Loratadine", "Antihistamines", "₱32.00"]), row(["Enervon", "Multivitamins", "Vitamins", "₱8.00"]),
