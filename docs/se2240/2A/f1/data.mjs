@@ -8,7 +8,7 @@ export const meta = {
   modules: ["Products (CRUD)", "Batches & expiry", "Low-stock alerts", "Search & filters", "Owner dashboard"],
   fork: "https://github.com/ZarkysJoshGascon/pharmama",
   tag: "f1",
-  runDate: "13 December 2026, 3:20 PM to 3:45 PM; TC-SRC-10, TC-SRC-11 and TC-BAT-25 were added and run at about 7:00 PM (Asia/Manila)",
+  runDate: "13 December 2026 (Asia/Manila): 64 test cases from 3:20 PM to 3:45 PM; TC-SRC-10, TC-SRC-11 and TC-BAT-25 were added and run at about 7:00 PM",
   build: "main @ e622f32 (14 Oct 2026)",
 };
 
