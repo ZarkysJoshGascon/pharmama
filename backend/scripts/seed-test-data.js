@@ -27,6 +27,8 @@ const utc = (ms) => new Date(ms).toISOString().slice(0, 23).replace("T", " ");
 const expiry = (n) => utc(Date.UTC(Y, M - 1, D + n));
 const manila = (n, hh, mm) => utc(Date.UTC(Y, M - 1, D + n, hh, mm) - MANILA_OFFSET);
 const lastMonth = utc(Date.UTC(Y, M - 2, 20, 11, 0) - MANILA_OFFSET);
+const loadedAt = Date.now();
+const minutesBeforeLoad = (n) => utc(loadedAt - n * 60 * 1000);
 
 const products = [
   [1, "Biogesic", "Paracetamol", "ANALGESICS", "5.50"],
@@ -103,16 +105,16 @@ async function main() {
 
     for (const [id, name, genericName, category, price] of products) {
       await db.query(
-        `INSERT INTO "Product" (id, name, "genericName", category, price, "updatedAt")
-         VALUES ($1, $2, $3, $4::"Category", $5, now())`,
-        [id, name, genericName, category, price],
+        `INSERT INTO "Product" (id, name, "genericName", category, price, "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4::"Category", $5, $6, $6)`,
+        [id, name, genericName, category, price, minutesBeforeLoad(id)],
       );
     }
     for (const [id, productId, batchNumber, quantity, days] of stocks) {
       await db.query(
-        `INSERT INTO "Stock" (id, "productId", "batchNumber", quantity, "expiryDate", "updatedAt")
-         VALUES ($1, $2, $3, $4, $5, now())`,
-        [id, productId, batchNumber, quantity, expiry(days)],
+        `INSERT INTO "Stock" (id, "productId", "batchNumber", quantity, "expiryDate", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+        [id, productId, batchNumber, quantity, expiry(days), minutesBeforeLoad(id)],
       );
     }
     for (const [id, createdAt, status, [stockId, productId, quantity, unitPrice]] of transactions) {

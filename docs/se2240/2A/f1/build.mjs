@@ -348,7 +348,7 @@ ${bvaTable}
 ${dtHtml}
 
 <h2 class="pb">4. Baseline test data</h2>
-<p>Loaded with <code>node scripts/seed-test-data.js</code> from the <code>backend</code> folder. “D” is the day of the run (13 December 2026).</p>
+<p>Loaded with <code>node scripts/seed-test-data.js</code> from the <code>backend</code> folder. “D” is the day of the run (13 December 2026). The batches are created one minute apart, in the order of the batch table below from the newest (BIO-019) to the oldest (NEO-OK).</p>
 ${table(["Product", "Generic name", "Category", "Price"], [
     row(["Biogesic", "Paracetamol", "Analgesics", "₱5.50"]), row(["Amoxil", "Amoxicillin", "Antibiotics", "₱18.75"]),
     row(["Claritin", "Loratadine", "Antihistamines", "₱32.00"]), row(["Enervon", "Multivitamins", "Vitamins", "₱8.00"]),

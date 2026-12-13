@@ -1,13 +1,13 @@
 API-level checks against the LOCAL copy (http://localhost:4000), run 12/13/2026, 3:40:44 PM Asia/Manila
 
-### 1. Sell from an expired batch (TC-BAT-18) - signed in as owner
+### 1. Sell from an expired batch (TC-BAT-19) - signed in as owner
 Before: AMX-EXP | 100 | 2026-12-12 00:00:00
 Request: POST /transaction  {"transactionItems":[{"stockId":4,"quantity":1}]}
 {"message":"Amoxil (batch AMX-EXP) is expired and can't be sold.","error":"Bad Request","statusCode":400}
 HTTP 400
 After:  AMX-EXP | 100   transactions: 7
 
-### 2. Staff changes a batch quantity through the API (TC-BAT-20) - signed in as staff
+### 2. Staff changes a batch quantity through the API (TC-BAT-21) - signed in as staff
 Before: BIO-019 | 19
 Request: PATCH /stock/1  {"quantity":99}
 {"message":"Only an owner can change stock quantity.","error":"Forbidden","statusCode":403}
