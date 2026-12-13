@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  meta, requirements, testCases, decisionTables, partitions, boundaries, bugs, evidence,
+  meta, requirements, testCases, decisionTables, partitions, boundaries, bugs, evidence, scenarios,
 } from "./data.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -32,6 +32,26 @@ for (const d of decisionTables) {
   for (const rule of d.rules) {
     for (const id of rule.tc.split(", ")) if (!tcIds.has(id)) problems.push(`${d.id} ${rule.name}: unknown ${id}`);
   }
+}
+const expandIds = (s) => {
+  const out = [];
+  let prefix = "";
+  for (const part of s.split(", ")) {
+    const m = part.match(/^(TC-[A-Z]{3}-)?(\d\d)$/);
+    if (!m) {
+      problems.push(`cannot read test case list: ${s}`);
+      continue;
+    }
+    if (m[1]) prefix = m[1];
+    out.push(prefix + m[2]);
+  }
+  return out;
+};
+const inScenario = scenarios.flatMap((s) => expandIds(s.tcs));
+for (const id of inScenario) if (!tcIds.has(id)) problems.push(`scenario lists unknown ${id}`);
+for (const t of testCases) {
+  const n = inScenario.filter((id) => id === t.id).length;
+  if (n !== 1) problems.push(`${t.id} is in ${n} scenarios`);
 }
 if (problems.length) {
   console.error(problems.join("\n"));
@@ -74,7 +94,7 @@ const dtHtml = decisionTables
     const cond = d.conditions.map((c, i) => row([`<i>If</i> ${esc(c)}`, ...d.rules.map((r) => esc(r.c[i]))]));
     const act = d.actions.map((a, i) => row([`<i>Then</i> ${esc(a)}`, ...d.rules.map((r) => esc(r.a[i]))]));
     const tcs = row(["Test case", ...d.rules.map((r) => esc(r.tc).replace(/-/g, "&#8209;").replace(/, /g, "<br>"))]);
-    return `<div class="dt"><h4>${d.id}. ${esc(d.title)}</h4>${table(head, [...cond, ...act, tcs], "dtt")}</div>`;
+    return `<div class="dt"><h4>${d.id}. ${esc(d.title)}</h4>${table(head, [...cond, ...act, tcs], "dtt")}${d.note ? `<p>${esc(d.note)}</p>` : ""}</div>`;
   })
   .join("");
 
@@ -262,25 +282,27 @@ ${table(["Item", "Details"], [
   <li><b>Products (CRUD):</b> add, edit and delete products; required fields; price limits; duplicates.</li>
   <li><b>Batches &amp; expiry:</b> add, edit and delete stock batches; batch number, quantity and expiry rules; expired and near-expiry flags; expired stock cannot be sold.</li>
   <li><b>Low-stock alerts:</b> the 20-unit limit on the Stocks page and on the dashboard.</li>
-  <li><b>Search &amp; filters:</b> search, category filter and sorting on the Products and Stocks pages.</li>
+  <li><b>Search &amp; filters:</b> search on the Products and Stocks pages, the category filter on Products and sorting on Stocks.</li>
   <li><b>Owner dashboard:</b> sales, transaction and stock totals, the sales chart and recent transactions.</li>
 </ul>
 <p><b>Out of scope</b></p>
 <ul>
   <li>POS checkout and earliest-expiry-first deduction, refunds and cancellations, transactions and audit log, roles and JWT access-denied paths (Subteam 2B). Role rules are tested here only where they are part of a batch rule (REQ-14, REQ-15).</li>
   <li>Automated unit, integration and end-to-end tests (Formatives 2 and 3); load and security testing (Formative 3).</li>
+  <li>Inside our modules, not covered: sorting the Products list by date, changing the product of an existing batch (refused when the batch has sales), and invalid input in the Edit Product and Edit Stock dialogs.</li>
   <li>The live site. All testing is on a local copy.</li>
 </ul>
 
 <h3>1.3 Approach and techniques</h3>
 <ul>
-  <li><b>Manual black-box testing</b> through the browser, as an owner and as staff. Two checks that the screens cannot reach (selling an expired batch directly, a staff quantity change) are sent to the local API with curl. The chart data behind TC-DSH-07 was also read from the API.</li>
-  <li><b>Equivalence partitioning (EP):</b> each input is split into valid and invalid groups and at least one value is tested from each (section 3.1).</li>
-  <li><b>Boundary value analysis (BVA):</b> values on and next to each limit: price 0 / 0.01 and 99,999,999.99 / 100,000,000; quantity 0 / 1 and 2,147,483,647 / 2,147,483,648; expiry yesterday / today / tomorrow; 29 / 30 / 31 days to expiry; 19 / 20 / 21 units (section 3.2).</li>
+  <li><b>Manual black-box testing</b> through the browser, as an owner and as staff. Two checks that the screens cannot reach (selling an expired batch directly, a staff quantity change) are sent to the local API with curl. Extra API checks behind TC-BAT-08, TC-BAT-24, TC-DSH-07, TC-DSH-08, BUG-02 and BUG-04 are in the same log (E62).</li>
+  <li><b>Equivalence partitioning (EP):</b> the inputs listed in section 3.1 are split into valid and invalid groups and at least one value is tested from each group that applies.</li>
+  <li><b>Boundary value analysis (BVA):</b> values on and next to each limit: price 0 / 0.01 and 99,999,999.99 / 100,000,000; quantity 0 / 1 and 2,147,483,647 / 2,147,483,648; expiry date yesterday / today / tomorrow when adding; −1 / 0 / 1 and 29 / 30 / 31 days to expiry; 19 / 20 / 21 units (section 3.2).</li>
   <li><b>Decision tables:</b> rules with more than one condition: required fields, delete rules, batch uniqueness, who can change a batch, the status badge, filter with search, and which sales are counted (section 3.3).</li>
-  <li>Every requirement has at least one test case. Valid and invalid inputs are used where the requirement takes input (section 5).</li>
-  <li><b>Test data:</b> a fixed baseline loaded by <code>backend/scripts/seed-test-data.js</code>. Its dates are set relative to the day it is run, so the boundary batches are on the boundary on any day.</li>
-  <li><b>Order of the run:</b> screens that only display the baseline first (stocks, search, dashboard, POS), then the cases that change data (sale, adjustment, add / edit / delete), then the staff account and the API checks. The baseline is reloaded after the run.</li>
+  <li>Every requirement has at least one test case. Valid and invalid inputs are used for the Add Product and Add Stock forms and for search; the edit dialogs were tested with valid input only (section 5).</li>
+  <li>The test cases are grouped into test scenarios in section 3.4.</li>
+  <li><b>Test data:</b> a fixed baseline loaded by <code>backend/scripts/seed-test-data.js</code>. Its dates are set relative to the day it is run, so the boundary batches are on the boundary on any day, when the run is after 8:00 AM Philippine time (section 1.9).</li>
+  <li><b>Order of the run:</b> screens that only display the baseline first (dashboard, stocks, search, POS), then the cases that change data (sale, adjustment, add / edit / delete), then the staff account and the API checks. The baseline is reloaded after the run.</li>
 </ul>
 
 <h3>1.4 Tools</h3>
@@ -328,9 +350,9 @@ ${table(["Member", "Responsible for"], [
 
 <h3>1.9 Risks</h3>
 ${table(["Risk", "What we do about it"], [
-    row(["Expiry and “today” rules depend on the day and time of the run.", "The baseline uses dates relative to the run day. Each run is done on the same day and its date and time are recorded. Behaviour between midnight and 8 AM, and a batch that expires on the run day itself, were not covered."]),
+    row(["Expiry and “today” rules depend on the day and time of the run.", "The baseline uses dates relative to the run day. Each run is done on the same day and its date and time are recorded. An expiry date is stored as 8:00 AM Philippine time on that date, so results may differ between midnight and 8:00 AM. Those hours were not covered; every run here was after 8:00 AM."]),
     row(["Test cases change the data that later cases rely on.", "Fixed order of the run: display checks first, changes after. The baseline can be reloaded at any time."]),
-    row(["Some behaviour has no written rule (duplicates, letter case of batch numbers).", "For duplicate products the expected result follows the SE 2240 minimum-tests sheet and is marked in the source of REQ-06. Treating batch numbers that differ only in letter case as the same number is our own reading of “unique per product”, and BUG-02 says so."]),
+    row(["Some behaviour has no written rule (duplicates, letter case of batch numbers, required fields and price limits, the largest quantity).", "The source column of each requirement says where the rule comes from. The minimum-tests sheet names duplicates as a rule to test; what counts as a duplicate product, and treating batch numbers that differ only in letter case as the same number, are our own readings (BUG-01 and BUG-02 say so). Required fields and the price limits come from the messages of the Add Product dialog, and the largest quantity from the database column."]),
     row(["The local setup differs from the live site (database time zone, Node version).", "The environment is written down in 1.5. BUG-04 notes that it depends on the database time zone."]),
     row(["Overlap with Subteam 2B (roles, POS).", "Only role rules that belong to a batch rule are tested here."]),
     row(["Testing the live site or committing passwords by mistake.", "The frontend <code>.env</code> points to localhost, the seed script refuses a database that is not local, and both <code>.env</code> files are git-ignored."]),
@@ -347,6 +369,9 @@ ${epTable}
 ${bvaTable}
 <h3>3.3 Decision tables</h3>
 ${dtHtml}
+<h3>3.4 Test scenarios</h3>
+<p>Each scenario is one thing a user does. The test cases under it are its variations, designed with the partitions, boundary values and decision tables above.</p>
+${table(["ID", "Scenario", "Requirements", "Test cases"], scenarios.map((s) => { const ids = expandIds(s.tcs); const reqs = [...new Set(ids.map((id) => testCases.find((t) => t.id === id)?.req))].sort(); return row([s.id.replace("-", "&#8209;"), esc(s.text), reqs.join(", ").replace(/-/g, "&#8209;"), esc(s.tcs).replace(/-/g, "&#8209;")]); }), "nw")}
 
 <h2 class="pb">4. Baseline test data</h2>
 <p>Loaded with <code>node scripts/seed-test-data.js</code> from the <code>backend</code> folder. “D” is the day of the run (13 December 2026). For TC-SRC-11 the script was changed to give each batch its own creation time, one minute apart, from the newest (BIO-019) to the oldest (NEO-OK) in the order of the batch table below. Before that change every batch had the same creation time. The order of the list without sorting is the same in both. Screenshot E12 shows the nine baseline products on the Products page.</p>
@@ -411,9 +436,10 @@ frontend &gt; npm run dev
 - Environments: .env
 ✓ Ready in 1188ms
  GET /auth 200</pre>
-<p>Repository: ${esc(meta.fork)}, tag <code>${esc(meta.tag)}</code>. Screenshot E00 shows the app in the browser at <code>localhost:3000</code> after signing in as the test owner.</p>
+<p>Repository: ${esc(meta.fork)}, tag <code>${esc(meta.tag)}</code>. Screenshot E00 shows the owner dashboard of the app in the browser at <code>localhost:3000</code>.</p>
 ${localShot}
 <h3>9.2 Screenshots</h3>
+<p>E01 to E61 were taken during the main run (3:20 PM to 3:45 PM) and E63 to E66 at about 7:00 PM. E67 to E75 were taken at about 8:35 PM by repeating the steps of TC-SRC-04, TC-SRC-06, TC-SRC-09, TC-SRC-10, TC-SRC-11 and TC-DSH-09 on the reloaded baseline, to show the parts of those results that the first screenshots do not show. E76 to E78 were taken at about 8:50 PM for the search text added to TC-SRC-07 and for TC-PRD-15 and TC-BAT-26. E62 is a text log: parts 1 to 3 are from 3:40 PM and parts 4 to 8 from 8:22 PM to 8:53 PM.</p>
 <div class="evidence">${evHtml}</div>
 </div>
 

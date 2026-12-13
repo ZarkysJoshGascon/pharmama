@@ -1,4 +1,4 @@
-API-level checks against the LOCAL copy (http://localhost:4000), run 12/13/2026, 3:40:44 PM Asia/Manila
+API-level checks against the LOCAL copy (http://localhost:4000), run 13 December 2026, 3:40:44 PM Asia/Manila (parts 4 to 8 were added later the same day, at the times shown)
 
 ### 1. Sell from an expired batch (TC-BAT-19) - signed in as owner
 Before: AMX-EXP | 100 | 2026-12-12 00:00:00
@@ -19,4 +19,52 @@ Database session time zone: Asia/Kuala_Lumpur
 Completed sales today (Manila time): 12:10 AM = 40.00, 12:20 AM = 64.00, 03:27 PM = 9.25
 Request: GET /sales/overview?period=Today
 [{"label":"8 AM","value":104},{"label":"9 AM","value":0},{"label":"10 AM","value":0},{"label":"11 AM","value":0},{"label":"12 PM","value":0},{"label":"1 PM","value":0},{"label":"2 PM","value":0},{"label":"3 PM","value":0},{"label":"4 PM","value":0},{"label":"5 PM","value":0},{"label":"6 PM","value":0},{"label":"7 PM","value":0},{"label":"8 PM","value":0},{"label":"9 PM","value":0},{"label":"10 PM","value":0},{"label":"11 PM","value":9.25}]
+HTTP 200
+
+### 4. Add a batch with quantity 2147483648 through the API (extra check for TC-BAT-08 and BUG-03) - signed in as owner, run 13 December 2026 at 8:22:53 pm Asia/Manila
+Before: 16 batches, 0 named TMP-BIG
+Request: POST /stock  {"productId":9,"batchNumber":"TMP-BIG","quantity":2147483648,"expiryDate":"2027-06-30T00:00:00.000Z"}
+{"statusCode":500,"message":"Internal server error"}
+HTTP 500
+After:  16 batches, 0 named TMP-BIG
+
+### 5. Sales overview, period=Week, Month and Year (extra check for TC-DSH-08) - signed in as owner, run 13 December 2026 at 8:34:31 pm Asia/Manila
+Request: GET /sales/overview?period=Week
+[{"label":"Mon","value":0},{"label":"Tue","value":0},{"label":"Wed","value":0},{"label":"Thu","value":0},{"label":"Fri","value":0},{"label":"Sat","value":80},{"label":"Sun","value":104}]
+HTTP 200
+Request: GET /sales/overview?period=Month
+[{"label":"Wk 1","value":0},{"label":"Wk 2","value":184}]
+HTTP 200
+Request: GET /sales/overview?period=Year
+[{"label":"Jan","value":0},{"label":"Feb","value":0},{"label":"Mar","value":0},{"label":"Apr","value":0},{"label":"May","value":0},{"label":"Jun","value":0},{"label":"Jul","value":0},{"label":"Aug","value":0},{"label":"Sep","value":0},{"label":"Oct","value":0},{"label":"Nov","value":16},{"label":"Dec","value":184}]
+HTTP 200
+
+### 6. Add a batch whose number has spaces around it (extra check for BUG-02) - signed in as owner, run 13 December 2026 at 8:50:41 pm Asia/Manila
+Before: 16 batches, 1 named BIO-019 for Biogesic
+Request: POST /stock  {"productId":1,"batchNumber":"  BIO-019  ","quantity":5,"expiryDate":"2027-06-30T00:00:00.000Z"}
+{"message":"Batch BIO-019 already exists for this product.","error":"Conflict","statusCode":409}
+HTTP 409
+After:  16 batches, 1 named BIO-019 for Biogesic
+
+### 7. Staff deletes a batch through the API (extra check for TC-BAT-24) - signed in as staff, run 13 December 2026 at 8:50:41 pm Asia/Manila
+Before: 16 batches, NEO-OK (id 16) present
+Request: DELETE /stock/16
+{"message":"Forbidden resource","error":"Forbidden","statusCode":403}
+HTTP 403
+After:  16 batches, NEO-OK (id 16) present
+
+### 8. Sales overview, period=Today, with the database time zone set to UTC (extra check for BUG-04) - signed in as owner, run 13 December 2026 at 8:53:17 pm Asia/Manila
+Database time zone: Asia/Kuala_Lumpur
+Request: GET /sales/overview?period=Today
+[{"label":"8 AM","value":104},{"label":"9 AM","value":0},{"label":"10 AM","value":0},{"label":"11 AM","value":0},{"label":"12 PM","value":0},{"label":"1 PM","value":0},{"label":"2 PM","value":0},{"label":"3 PM","value":0},{"label":"4 PM","value":0},{"label":"5 PM","value":0},{"label":"6 PM","value":0},{"label":"7 PM","value":0},{"label":"8 PM","value":0},{"label":"9 PM","value":0},{"label":"10 PM","value":0},{"label":"11 PM","value":0},{"label":"12 AM","value":0},{"label":"1 AM","value":0},{"label":"2 AM","value":0},{"label":"3 AM","value":0},{"label":"4 AM","value":0}]
+HTTP 200
+Changed with: ALTER DATABASE pharmama_test SET timezone TO 'UTC' (the app's database connections were then closed so that it reconnected)
+Database time zone: UTC
+Request: GET /sales/overview?period=Today
+[{"label":"12 AM","value":104},{"label":"1 AM","value":0},{"label":"2 AM","value":0},{"label":"3 AM","value":0},{"label":"4 AM","value":0},{"label":"5 AM","value":0},{"label":"6 AM","value":0},{"label":"7 AM","value":0},{"label":"8 AM","value":0},{"label":"9 AM","value":0},{"label":"10 AM","value":0},{"label":"11 AM","value":0},{"label":"12 PM","value":0},{"label":"1 PM","value":0},{"label":"2 PM","value":0},{"label":"3 PM","value":0},{"label":"4 PM","value":0},{"label":"5 PM","value":0},{"label":"6 PM","value":0},{"label":"7 PM","value":0},{"label":"8 PM","value":0}]
+HTTP 200
+Changed back with: ALTER DATABASE pharmama_test RESET timezone (connections closed again)
+Database time zone: Asia/Kuala_Lumpur
+Request: GET /sales/overview?period=Today
+[{"label":"8 AM","value":104},{"label":"9 AM","value":0},{"label":"10 AM","value":0},{"label":"11 AM","value":0},{"label":"12 PM","value":0},{"label":"1 PM","value":0},{"label":"2 PM","value":0},{"label":"3 PM","value":0},{"label":"4 PM","value":0},{"label":"5 PM","value":0},{"label":"6 PM","value":0},{"label":"7 PM","value":0},{"label":"8 PM","value":0},{"label":"9 PM","value":0},{"label":"10 PM","value":0},{"label":"11 PM","value":0},{"label":"12 AM","value":0},{"label":"1 AM","value":0},{"label":"2 AM","value":0},{"label":"3 AM","value":0},{"label":"4 AM","value":0}]
 HTTP 200
