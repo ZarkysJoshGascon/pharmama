@@ -1,0 +1,22 @@
+API-level checks against the LOCAL copy (http://localhost:4000), run 12/13/2026, 3:40:44 PM Asia/Manila
+
+### 1. Sell from an expired batch (TC-BAT-18) - signed in as owner
+Before: AMX-EXP | 100 | 2026-12-12 00:00:00
+Request: POST /transaction  {"transactionItems":[{"stockId":4,"quantity":1}]}
+{"message":"Amoxil (batch AMX-EXP) is expired and can't be sold.","error":"Bad Request","statusCode":400}
+HTTP 400
+After:  AMX-EXP | 100   transactions: 7
+
+### 2. Staff changes a batch quantity through the API (TC-BAT-20) - signed in as staff
+Before: BIO-019 | 19
+Request: PATCH /stock/1  {"quantity":99}
+{"message":"Only an owner can change stock quantity.","error":"Forbidden","statusCode":403}
+HTTP 403
+After:  BIO-019 | 19
+
+### 3. Sales overview, period=Today (TC-DSH-07) - signed in as owner
+Database session time zone: Asia/Kuala_Lumpur
+Completed sales today (Manila time): 12:10 AM = 40.00, 12:20 AM = 64.00, 03:27 PM = 9.25
+Request: GET /sales/overview?period=Today
+[{"label":"8 AM","value":104},{"label":"9 AM","value":0},{"label":"10 AM","value":0},{"label":"11 AM","value":0},{"label":"12 PM","value":0},{"label":"1 PM","value":0},{"label":"2 PM","value":0},{"label":"3 PM","value":0},{"label":"4 PM","value":0},{"label":"5 PM","value":0},{"label":"6 PM","value":0},{"label":"7 PM","value":0},{"label":"8 PM","value":0},{"label":"9 PM","value":0},{"label":"10 PM","value":0},{"label":"11 PM","value":9.25}]
+HTTP 200
